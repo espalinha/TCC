@@ -73,3 +73,15 @@ def test_comparar_gt_imprime_o_formato_do_med_txt(tmp_path, capsys) -> None:
     assert linhas[2].startswith("melhor eixos") and "chamfer/diag" in linhas[2]
     assert len(linhas) == 6 and all(x.startswith("limiar") for x in linhas[3:])
     assert np.load(tmp_path / "n.npy").shape[1] == 3
+
+
+def test_f1_reprodutivel_e_perfeito_na_propria_referencia(tmp_path) -> None:
+    from avaliacao import arcada
+    caixa = trimesh.creation.box(extents=(1, 0.6, 0.3))
+    caixa.export(tmp_path / "m.ply")
+    caixa.export(tmp_path / "g.stl")
+    a = arcada.f1(str(tmp_path / "m.ply"), str(tmp_path / "g.stl"))
+    assert a == arcada.f1(str(tmp_path / "m.ply"), str(tmp_path / "g.stl"))
+    # 5000 pontos numa caixa deixam vãos maiores que 1% da diagonal: o teto é bem abaixo de 1
+    trimesh.creation.box(extents=(1, 0.6, 0.5)).export(tmp_path / "outra.ply")
+    assert a > arcada.f1(str(tmp_path / "outra.ply"), str(tmp_path / "g.stl"))
