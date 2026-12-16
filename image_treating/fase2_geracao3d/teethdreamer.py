@@ -15,17 +15,19 @@ class TeethDreamerStep:
     def run(self) -> None:
         c, l = self._config, self._layout
         self._prepare_staging()
-        cmd = [
-            sys.executable, l.td_script,
-            "-b", l.td_config,
-            "--gpus", "0",
-            "--test", l.td_ckpt,
-            "--output", l.td_output_dir,
-            f"data.params.test_dir={l.staging_dir}",
-            "data.params.batch_size=1",
-        ]
         env = dict(os.environ, CUDA_VISIBLE_DEVICES=c.gpu_id)
-        self._runner.run(cmd, cwd=c.teethdreamer_dir, env=env)
+        for seed in c.sementes:  # uma geração por semente; a medoide é escolhida depois
+            cmd = [
+                sys.executable, l.td_script,
+                "-b", l.td_config,
+                "--gpus", "0",
+                "--test", l.td_ckpt,
+                "--output", l.td_seed_dir(seed),
+                "-s", str(seed),
+                f"data.params.test_dir={l.staging_dir}",
+                "data.params.batch_size=1",
+            ]
+            self._runner.run(cmd, cwd=c.teethdreamer_dir, env=env)
 
     def _prepare_staging(self) -> None:
         """Cria symlinks <uid>_upper / <uid>_lower em staging_dir."""

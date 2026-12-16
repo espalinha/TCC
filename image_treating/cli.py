@@ -6,9 +6,10 @@ from typing import List
 from commands import CommandRunner, SubprocessRunner
 from errors import PipelineError
 from pipeline import Pipeline
-from pipeline_config import PathLayout, PipelineConfig
+from pipeline_config import SEMENTES_PADRAO, PathLayout, PipelineConfig
 from fase0_organizacao.step import OrganizeAcervoStep
 from fase1_entrada.step import SegmentationStep
+from fase2_geracao3d.medoide import EscolhaMedoideStep
 from fase2_geracao3d.reconstrucao import ReconstructionStep
 from fase2_geracao3d.remover_fundo import RemoveBackgroundStep
 from fase2_geracao3d.teethdreamer import TeethDreamerStep
@@ -35,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Fase 2: checkpoint do TeethDreamer (ex.: v10f_s0-step=002999.ckpt). Padrao: <teethdreamer-dir>/ckpt/TeethDreamer.ckpt (original)",
     )
+    p.add_argument("--sementes", type=int, nargs="+", default=list(SEMENTES_PADRAO),
+                   help="Fase 2: sementes do TeethDreamer; a amostra medoide vai para o NeuS (padrao: as 6 da monografia)")
+    p.add_argument("--limiar-medoide", type=float, default=0.45,
+                   help="Fase 2: IoU minimo entre silhuetas para o grupo concordante (padrao: 0.45)")
     p.add_argument("--imgsz", type=int, default=1920)
     p.add_argument("--conf", type=float, default=0.18)
     p.add_argument("--debug", action="store_true")
@@ -108,6 +113,7 @@ def phase2_steps(args, config, layout, runner) -> List[Step]:
     steps: List[Step] = [TeethDreamerStep(config, layout, runner)]
     if not args.skip_remove_bg:
         steps.append(RemoveBackgroundStep(config, layout, runner))
+        steps.append(EscolhaMedoideStep(config, layout))
         if not args.skip_recon:
             steps.append(ReconstructionStep(config, layout, runner))
     return steps

@@ -43,7 +43,7 @@ def test_phase2_alone_needs_phase1_output(config, layout, runner, skip_args):
 def test_phase2_alone_accepts_existing_phase1_output(config, layout, runner, skip_args):
     os.makedirs(layout.segmentation_dir)
     steps = select_steps(skip_args(phases=(2,)), config, layout, runner)
-    assert names(steps) == ["TeethDreamer", "RemoveBackground", "Reconstruction"]
+    assert names(steps) == ["TeethDreamer", "RemoveBackground", "EscolhaMedoide", "Reconstruction"]
 
 
 def test_phase3_alone_needs_phase2_output(config, layout, runner, skip_args):

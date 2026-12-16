@@ -21,8 +21,8 @@ def touch(*parts):
 
 
 @pytest.mark.parametrize("flags, expected", [
-    ({}, ["Segmentation", "TeethDreamer", "RemoveBackground", "Reconstruction", "CollectOutputs"]),
-    ({"skip_recon": True}, ["Segmentation", "TeethDreamer", "RemoveBackground", "CollectOutputs"]),
+    ({}, ["Segmentation", "TeethDreamer", "RemoveBackground", "EscolhaMedoide", "Reconstruction", "CollectOutputs"]),
+    ({"skip_recon": True}, ["Segmentation", "TeethDreamer", "RemoveBackground", "EscolhaMedoide", "CollectOutputs"]),
     ({"skip_remove_bg": True}, ["Segmentation", "TeethDreamer", "CollectOutputs"]),
     ({"skip_teethdreamer": True}, ["Segmentation", "CollectOutputs"]),
 ])
@@ -82,6 +82,14 @@ def test_remove_bg_runs_module_once_per_pending_strip(config, layout, runner):
     RemoveBackgroundStep(config, layout, runner).run()
     assert len(runner.calls) == 2  # a.png e b.png; os "_nobg" ja gerados nao entram
     assert all(c[0][1:3] == ["-m", "fase2_geracao3d.fundo_branco"] and c[1] == HERE for c in runner.calls)
+
+
+def test_remove_bg_runs_in_each_seed_folder(config, layout, runner):
+    for seed in (1, 2):
+        touch(layout.td_seed_dir(seed), "p_lower_cond_0.png")
+    RemoveBackgroundStep(config, layout, runner).run()
+    srcs = sorted(c[0][3] for c in runner.calls)
+    assert srcs == [os.path.join(layout.td_seed_dir(s), "p_lower_cond_0.png") for s in (1, 2)]
 
 
 def test_remove_bg_without_output_dir_raises(config, layout, runner):
