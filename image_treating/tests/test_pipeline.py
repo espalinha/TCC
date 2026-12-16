@@ -64,10 +64,21 @@ def test_reconstruction_prefers_nobg_and_splits_by_arch(config, layout, runner):
     for name in ("p_lower_cond_0_nobg.png", "p_upper_cond_0_nobg.png", "p_upper_cond_0.png"):
         touch(layout.td_output_dir, name)
     ReconstructionStep(config, layout, runner).run()
-    assert len(runner.calls) == 2
-    dirs = sorted(c[0][c[0].index("--dir") + 1] for c in runner.calls)
-    assert [os.path.basename(d) for d in dirs] == ["lower", "upper"]
+    assert len(runner.calls) == 4  # tools.py e launch.py para cada arcada
+    outs = sorted(c[0][c[0].index("--output") + 1] for c in runner.calls if c[0][1] == "tools.py")
+    assert [os.path.basename(os.path.dirname(o)) for o in outs] == ["lower", "upper"]
     assert all(c[1] == layout.nsr_dir for c in runner.calls)
+
+
+def test_reconstruction_uses_the_monograph_recipe(config, layout, runner):
+    touch(layout.td_output_dir, "p_lower_cond_0_nobg.png")
+    ReconstructionStep(config, layout, runner).run()
+    tools, launch = (c[0] for c in runner.calls)
+    assert tools[tools.index("--pose") + 1] == "../meta_info/lower.pkl"
+    for arg in ("trainer.max_steps=20000", "seed=42", "system.loss.lambda_eikonal=0.1",
+                "system.loss.lambda_normal=0.5", "system.loss.lambda_mask=10"):
+        assert arg in launch
+    assert launch[launch.index("--config") + 1] == "configs/neus-blender-normal.yaml"
 
 
 def test_reconstruction_without_strips_raises(config, layout, runner):
