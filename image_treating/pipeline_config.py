@@ -36,6 +36,8 @@ class PipelineConfig:
     )
     sculpt_checkpoint: Optional[str] = None
     sculpt_alpha: float = 1.0
+    photo_manifest: Optional[str] = None  # manifesto JSON do pós-processamento por fotografias
+    photo_tools_dir: Optional[str] = None  # pasta dos programas do corte guiado pela fotografia
     gt_dir: Optional[str] = (
         None  # pasta com o STL real de cada arcada; liga as metricas (fase 3)
     )
@@ -105,6 +107,7 @@ class PathLayout:
         self.results_dir = res
         self.post_dir = os.path.join(res, "postprocessed")
         self.sculpt_dir = os.path.join(res, "sculpted")
+        self.photo_post_dir = os.path.join(res, "photo_postprocessed")
         self.metrics_json = os.path.join(res, "metricas.json")
         self.final_dir = os.path.join(res, "final")
         self.final_images_dir = os.path.join(self.final_dir, "imagens")
