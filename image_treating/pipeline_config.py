@@ -23,7 +23,7 @@ class PipelineConfig:
     teethdreamer_dir: str  # injetado: antes era THIS_DIR/../TeethDreamer
     model_path: Optional[
         str
-    ]  # pesos do YOLO; fora do repositorio (ex.: /scratch/.../checkpoints/yolo/best.pt)
+    ]  # pesos do YOLO; fora do repositorio (treino/yolo_segmentacao.py)
     imgsz: int = 1920
     conf: float = 0.18
     seg_device: str = "cpu"
