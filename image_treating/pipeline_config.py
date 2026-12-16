@@ -28,19 +28,12 @@ class PipelineConfig:
     gpu_id: str = "0"
     cpu: int = 4
     neus_config: Optional[str] = None
-    refiner_dir: Optional[str] = (
-        None  # pasta scripts/ com posprocessar.py e oclusal/esculpir_neus.py
-    )
+    td_ckpt: Optional[str] = None  # checkpoint do TeethDreamer; None = <teethdreamer_dir>/ckpt/TeethDreamer.ckpt
     refiner_python: str = (
-        "python"  # python do env do refinador (ex.: conda env teeth_refiner)
+        "python"  # python do ambiente dos programas do corte (ex.: conda env teeth_refiner)
     )
-    sculpt_checkpoint: Optional[str] = None
-    sculpt_alpha: float = 1.0
     photo_manifest: Optional[str] = None  # manifesto JSON do pós-processamento por fotografias
     photo_tools_dir: Optional[str] = None  # pasta dos programas do corte guiado pela fotografia
-    gt_dir: Optional[str] = (
-        None  # pasta com o STL real de cada arcada; liga as metricas (fase 3)
-    )
     raw_dir: Optional[str] = None  # fase 0: acervo bruto (somente leitura)
     organize_overwrite: bool = False
     # pastas de cada fase (a saida de uma e a entrada da seguinte); None = subpasta de output_dir
@@ -52,7 +45,7 @@ class PipelineConfig:
         None  # fase 2 -> teethdreamer_output/ e reconstructions/ (entrada da fase 3)
     )
     results_dir: Optional[str] = (
-        None  # fase 3 -> postprocessed/, sculpted/, metricas.json e final/
+        None  # fase 3 -> photo_postprocessed/ e final/
     )
 
     @classmethod
@@ -71,11 +64,10 @@ class PipelineConfig:
             gpu_id=args.gpu_id,
             cpu=args.cpu,
             neus_config=args.neus_config,
-            refiner_dir=_abspath_or_none(args.refiner_dir),
+            td_ckpt=_abspath_or_none(args.td_ckpt),
             refiner_python=args.refiner_python,
-            sculpt_checkpoint=_abspath_or_none(args.sculpt_checkpoint),
-            sculpt_alpha=args.sculpt_alpha,
-            gt_dir=_abspath_or_none(args.gt),
+            photo_manifest=_abspath_or_none(args.photo_postprocess),
+            photo_tools_dir=_abspath_or_none(args.photo_tools_dir),
             raw_dir=_abspath_or_none(args.raw_dir),
             organize_overwrite=args.organize_overwrite,
             organized_dir=_abspath_or_none(args.organized_dir),
@@ -105,16 +97,10 @@ class PathLayout:
         self.recon_dir = os.path.join(gen, "reconstructions")
         res = config.results_dir or os.path.join(out, "fase3_posprocessamento")
         self.results_dir = res
-        self.post_dir = os.path.join(res, "postprocessed")
-        self.sculpt_dir = os.path.join(res, "sculpted")
         self.photo_post_dir = os.path.join(res, "photo_postprocessed")
-        self.metrics_json = os.path.join(res, "metricas.json")
         self.final_dir = os.path.join(res, "final")
         self.final_images_dir = os.path.join(self.final_dir, "imagens")
         self.nsr_dir = os.path.join(td, "instant-nsr-pl")
         self.td_script = os.path.join(td, "TeethDreamer.py")
         self.td_config = os.path.join(td, "configs", "TeethDreamer.yaml")
-        self.td_ckpt = os.path.join(td, "ckpt", "TeethDreamer.ckpt")
-        refiner = config.refiner_dir or ""
-        self.post_script = os.path.join(refiner, "posprocessar.py")
-        self.sculpt_script = os.path.join(refiner, "oclusal", "esculpir_neus.py")
+        self.td_ckpt = config.td_ckpt or os.path.join(td, "ckpt", "TeethDreamer.ckpt")
