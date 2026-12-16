@@ -1,9 +1,12 @@
 import argparse
 import os
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# sementes da avaliação da monografia; a ordem desempata a escolha da medoide
+SEMENTES_PADRAO = (2, 6033, 1, 3, 4, 5)
 
 
 def _abspath_or_none(path: Optional[str]) -> Optional[str]:
@@ -28,6 +31,8 @@ class PipelineConfig:
     gpu_id: str = "0"
     cpu: int = 4
     neus_config: Optional[str] = None
+    sementes: Tuple[int, ...] = SEMENTES_PADRAO  # amostras do TeethDreamer; a medoide vai para o NeuS
+    limiar_medoide: float = 0.45  # IoU mínimo entre as silhuetas do grupo concordante
     td_ckpt: Optional[str] = None  # checkpoint do TeethDreamer; None = <teethdreamer_dir>/ckpt/TeethDreamer.ckpt
     refiner_python: str = (
         "python"  # python do ambiente dos programas do corte (ex.: conda env teeth_refiner)
@@ -65,6 +70,8 @@ class PipelineConfig:
             cpu=args.cpu,
             neus_config=args.neus_config,
             td_ckpt=_abspath_or_none(args.td_ckpt),
+            sementes=tuple(args.sementes),
+            limiar_medoide=args.limiar_medoide,
             refiner_python=args.refiner_python,
             photo_manifest=_abspath_or_none(args.photo_postprocess),
             photo_tools_dir=_abspath_or_none(args.photo_tools_dir),
@@ -94,6 +101,7 @@ class PathLayout:
         self.generation_dir = gen
         self.staging_dir = os.path.join(gen, ".td_staging")
         self.td_output_dir = os.path.join(gen, "teethdreamer_output")
+        self.seeds_dir = os.path.join(self.td_output_dir, "sementes")
         self.recon_dir = os.path.join(gen, "reconstructions")
         res = config.results_dir or os.path.join(out, "fase3_posprocessamento")
         self.results_dir = res
@@ -104,3 +112,7 @@ class PathLayout:
         self.td_script = os.path.join(td, "TeethDreamer.py")
         self.td_config = os.path.join(td, "configs", "TeethDreamer.yaml")
         self.td_ckpt = config.td_ckpt or os.path.join(td, "ckpt", "TeethDreamer.ckpt")
+
+    def td_seed_dir(self, seed: int) -> str:
+        """Saída do TeethDreamer para uma semente."""
+        return os.path.join(self.seeds_dir, f"seed{seed}")

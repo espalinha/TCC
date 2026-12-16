@@ -5,7 +5,7 @@ Fotos intraorais de um paciente → malhas 3D das arcadas superior e inferior.
 ```
 [FASE 0  organização do acervo]  │
 FASE 1  tratamento das imagens   │ FASE 2  geração do modelo 3D                    │ FASE 3  pós-processamento
-segmentação YOLOv8-seg           │ TeethDreamer ─► remove_bg ─► NeuS (instant-nsr) │ [corte guiado pela foto] ─► coleta
+segmentação YOLOv8-seg           │ TeethDreamer (6 sementes) ─► remove_bg ─► medoide ─► NeuS (instant-nsr) │ [corte guiado pela foto] ─► coleta
 ```
 Cada fase é um pacote: `fase0_organizacao/` (opcional), `fase1_entrada/`, `fase2_geracao3d/`, `fase3_posprocessamento/`.
 
@@ -40,6 +40,8 @@ python run_pipeline.py --teethdreamer-dir ~/TeethDreamer --input-dir fotos/pacie
     --model pesos/best.pt     # pesos do YOLO: fora do repositório, obrigatório na fase 1
 # com o corte guiado pela fotografia oclusal (ver fase3_posprocessamento/fotografias/README.md):
   --photo-postprocess evidencias.json --refiner-python <ambiente teeth_refiner>/bin/python
+# fase 2: --sementes 2 6033 1 3 4 5 (padrao, as da monografia) e --limiar-medoide 0.45; a amostra medoide
+#   (maior IoU de silhueta com as outras, sem usar a referencia) vai para o NeuS (20 000 passos, receita do Cap. 5)
 # pular etapas (encadeado): --skip-teethdreamer | --skip-remove-bg | --skip-recon
 ```
 Saída final em `<results-dir>/final/<uid>_{upper,lower}.obj` (+ `.stl`). Com o corte, entrega a malha cortada; sem ele, a malha do NeuS.
