@@ -1,7 +1,7 @@
 # Reconstrução 3D de arcadas dentárias a partir de fotografias intraorais
 
 Código do Trabalho de Conclusão de Curso de Matheus Rodrigues da Silva Espalaor (Bacharelado em Ciência da
-Computação, IME-USP, 2026). Cada número e figura da versão final da monografia tem aqui o programa que o gera.
+Computação, IME-USP, 2026). Aqui estão o pipeline, a avaliação e a estatística da versão final da monografia (ver abaixo o que ficou de fora).
 
 | Pasta | O que tem | Capítulo |
 |---|---|---|
@@ -37,9 +37,30 @@ cobertura; grava o `med.txt`), `avaliacao.arcada.medir` (Chamfer em mm e IoU de 
 
 ## Conferência
 
-Cada programa foi conferido contra a saída do código usado na monografia, nos mesmos dados: tabelas e CSVs
-idênticos byte a byte, figuras idênticas pixel a pixel, malhas e escolhas da medoide idênticas. A amostragem de
-pontos depende do trimesh 4 (no 5 o sorteio ignora a semente); as versões estão em [`ambientes/`](ambientes/README.md).
+Cada programa foi conferido contra a saída do código usado na monografia, nos mesmos dados. Saíram idênticos byte a
+byte: as tabelas do Cap. 6 (validação por fotografias e por renderização, escolha do passo, custo, fusão,
+controles da métrica por dente, checagem por paciente), as medidas por arcada (Chamfer, cobertura, precisão, Chamfer
+em mm, IoU de voxels, métrica por dente) e as tabelas do pós-processamento. As figuras são idênticas pixel a pixel, e
+a escolha da medoide coincide nas 33 arcadas.
+
+Diferenças conhecidas:
+- **F@1%.** Na monografia, os pontos do F@1% eram sorteados pelo trimesh 5, que ignora `np.random.seed`; o mesmo
+  código, rodado duas vezes na mesma arcada, deu 0,280 e 0,267. Aqui o sorteio usa um gerador com semente fixa
+  (`avaliacao/arcada.py`), então o valor se repete, mas não coincide com o do texto. A diferença por arcada é da ordem
+  de 0,01; as conclusões sobre o F@1% não dependem dela.
+- **p do Wilcoxon.** Em amostras pequenas, versões diferentes do scipy escolhem métodos diferentes (exato ou
+  aproximado). Na tabela do pós-processamento, um p do grupo de desenvolvimento, que não aparece no texto, muda
+  com a versão. As versões usadas estão em [`ambientes/`](ambientes/README.md).
+
+## O que não está neste repositório
+
+- **Preparação dos dados de treino**: remoção da gengiva com a ToothGroupNetwork, correção de orientação das malhas e
+  renderização das vistas. Esse código depende da ToothGroupNetwork (terceiros) e de scripts que não foram
+  reorganizados; sem ele não se reconstrói o conjunto de treino do ajuste fino, só se usa o checkpoint.
+- **Tabelas do Cap. 4** (contagens do acervo, feitas por inspeção das pastas) e as do **Cap. 6, validação
+  preliminar** (`tab:canon`, `tab:ckpts`, `tab:9casos`, `tab:comparacao_3d`), que vêm de avaliações anteriores ao
+  protocolo final.
+- Os escaneamentos, as fotografias e os pesos treinados, que não são públicos.
 
 ## Testes
 
