@@ -1,0 +1,213 @@
+diff --git a/instant-nsr-pl/configs/neus-blender-normal.yaml b/instant-nsr-pl/configs/neus-blender-normal.yaml
+index 85d2aa5..2ea1208 100644
+--- a/instant-nsr-pl/configs/neus-blender-normal.yaml
++++ b/instant-nsr-pl/configs/neus-blender-normal.yaml
+@@ -31,7 +31,7 @@ model:
+   batch_image_sampling: true
+   randomized: true
+   ray_chunk: 4096
+-  cos_anneal_end: 20000
++  cos_anneal_end: 100000
+   learned_background: false
+   background_color: random
+   variance:
+@@ -140,7 +140,7 @@ export:
+   export_vertex_color: True
+ 
+ trainer:
+-  max_steps: 20000 #change from 20000
++  max_steps: 100000 #change from 20000
+   log_every_n_steps: 100
+   num_sanity_val_steps: 0
+   val_check_interval: 5000
+diff --git a/instant-nsr-pl/datasets/blender.py b/instant-nsr-pl/datasets/blender.py
+index afafeb9..2cc86c7 100644
+--- a/instant-nsr-pl/datasets/blender.py
++++ b/instant-nsr-pl/datasets/blender.py
+@@ -140,9 +140,9 @@ class BlenderDatasetBase():
+                 mask = mask > 0.5
+                 
+                 if 'lower' in self.config.root_dir:
+-                    _,_,_,_,poses = read_pickle(f'/public/home/v-xuchf/Data/Teeth_recon/SyncDreamer/instant-nsr-pl/datasets/lower.pkl')
++                    _,_,_,_,poses = read_pickle(f'./datasets/lower.pkl')
+                 else:
+-                    _,_,_,_,poses = read_pickle(f'/public/home/v-xuchf/Data/Teeth_recon/SyncDreamer/instant-nsr-pl/datasets/upper.pkl')
++                    _,_,_,_,poses = read_pickle(f'./datasets/upper.pkl')
+                 
+                 #normal_world = camNormal2worldNormal(c2w[:3,:3], normal)
+                 normal_world = torch.clamp(camNormal2worldNormal(c2w[:3,:3], trans_normal(normal, poses[8], poses[i+8])),-1,1)
+diff --git a/instant-nsr-pl/run.py b/instant-nsr-pl/run.py
+index c5a6952..ba0bf7f 100644
+--- a/instant-nsr-pl/run.py
++++ b/instant-nsr-pl/run.py
+@@ -2,7 +2,7 @@ import os, sys
+ import numpy as np
+ import argparse
+ 
+-def recon(path, out_path, normal=False, rembg=False, real=False, cpu=8):
++def recon(path, out_path, normal=False, rembg=False, real=False, cpu=8, config=None, gpu='0'):
+     img_path=path
+     #out_path=os.path.join(os.path.dirname(path),'recon',os.path.basename(path).split('.')[0])
+     out_path=os.path.join(out_path,os.path.basename(path).split('.')[0])
+@@ -20,10 +20,12 @@ def recon(path, out_path, normal=False, rembg=False, real=False, cpu=8):
+     else:
+         real=''
+     if normal:
+-        config='configs/neus-blender-normal.yaml'
++        if config is None:
++            config='configs/neus-blender-normal.yaml'
+         os.system(f'python tools.py --input {img_path} --output {out_path} --pose {pose} --normal'+rembg+real)
+     else:
+-        config='configs/neus-blender.yaml'
++        if config is None:
++            config='configs/neus-blender.yaml'
+         os.system(f'python tools.py --input {img_path} --output {out_path} --pose {pose}'+rembg+real)
+     
+     runs_dir=os.path.join(out_path,'log')
+@@ -31,9 +33,9 @@ def recon(path, out_path, normal=False, rembg=False, real=False, cpu=8):
+     root_dir=out_path
+     name=os.path.basename(path).split('.')[0]
+     if real:
+-        os.system(f'python launch.py --config {config} --gpu 0 --train --runs_dir={runs_dir} dataset.scene={name} dataset.root_dir={root_dir} trial_name=neus exp_dir={exp_dir} dataset.img_wh=[1024,1024] dataset.num_workers={cpu}')
++        os.system(f'python launch.py --config {config} --gpu {gpu} --train --runs_dir={runs_dir} dataset.scene={name} dataset.root_dir={root_dir} trial_name=neus exp_dir={exp_dir} dataset.img_wh=[1024,1024] dataset.num_workers={cpu}')
+     else:
+-        os.system(f'python launch.py --config {config} --gpu 0 --train --runs_dir={runs_dir} dataset.scene={name} dataset.root_dir={root_dir} trial_name=neus exp_dir={exp_dir} trainer.max_steps=20000 dataset.num_workers={cpu}')
++        os.system(f'python launch.py --config {config} --gpu {gpu} --train --runs_dir={runs_dir} dataset.scene={name} dataset.root_dir={root_dir} trial_name=neus exp_dir={exp_dir} trainer.max_steps=20000 dataset.num_workers={cpu}')
+     
+ if __name__=='__main__':
+     parser = argparse.ArgumentParser()
+@@ -43,10 +45,12 @@ if __name__=='__main__':
+     parser.add_argument('--normal', action='store_true', help='normal maps exist or not')
+     parser.add_argument('--rembg', action='store_true', help='remove background of img or not')
+     parser.add_argument('--real', action='store_true', help='four intra-oral photos (False) or generated images (True)')
++    parser.add_argument('--config', default=None, help='path to config yaml, default configs/neus-blender(-normal).yaml')
++    parser.add_argument('--gpu', default='0', help='GPU index to use (passed to launch.py)')
+     args = parser.parse_args()
+     
+     sys.path.append(os.getcwd())
+     os.environ['OMP_NUM_THREADS'] = args.cpu
+-    recon(args.img, args.dir, args.normal, args.rembg, args.real, int(args.cpu))
++    recon(args.img, args.dir, args.normal, args.rembg, args.real, int(args.cpu), args.config, args.gpu)
++    
+     
+-    
+\ No newline at end of file
+diff --git a/instant-nsr-pl/systems/neus.py b/instant-nsr-pl/systems/neus.py
+index 666232a..bc13fc4 100644
+--- a/instant-nsr-pl/systems/neus.py
++++ b/instant-nsr-pl/systems/neus.py
+@@ -135,8 +135,9 @@ class NeuSSystem(BaseSystem):
+             rgb_mask = batch['rgb_mask']
+             view_weights =  batch['view_weights']
+             
+-            cosines[cosines > -0.1] = 0
+-            mask = ((fg_mask > 0) & (cosines < -0.1))
++            normal_eps = getattr(self.config.system.loss, 'normal_eps', -0.1)
++            cosines[cosines > normal_eps] = 0
++            mask = ((fg_mask > 0) & (cosines < normal_eps))
+             rgb_mask = out['rays_valid_full'][...,0] & (rgb_mask > 0)
+     
+             grad_cosines = self.cos(batch['rays'][...,3:], out['comp_normal']).detach()
+diff --git a/ldm/data/teeth_dreamer.py b/ldm/data/teeth_dreamer.py
+index 9346eef..b6a0154 100644
+--- a/ldm/data/teeth_dreamer.py
++++ b/ldm/data/teeth_dreamer.py
+@@ -19,8 +19,17 @@ from ldm.util import prepare_inputs
+ import random
+ 
+ class TeethDreamerTrainData(Dataset):
+-    def __init__(self, target_dir, input_dir, uid_set_pkl, normal_predict=False, image_size=256, bg_color='white'):
++    def __init__(self, target_dir, input_dir, uid_set_pkl, normal_predict=False, image_size=256, bg_color='white',
++                 photo_input_dir=None, photo_prob=0.0, fix_k=True):
+         self.default_image_size = 256
++        # fix_k=False reproduz o bug 2 (K de 512 px no volume de 256 px); so para a ablacao "sem correcoes"
++        self.fix_k = bool(fix_k)
++        # entrada por FOTOS reais segmentadas (v10): photo_input_dir/<uid>/000..003.png (frente, esquerda, direita,
++        # oclusal; RGB fundo preto, como o segment_teeths.py entrega na inferencia). Com prob. photo_prob o caso usa
++        # as fotos no lugar dos renders; camera de condicao fixa (meta_info/cond.pkl), igual ao TeethDreamerTestData.
++        self.photo_input_dir = Path(photo_input_dir) if photo_input_dir else None
++        self.photo_prob = float(photo_prob)
++        self.cond_meta = read_pickle('meta_info/cond.pkl') if self.photo_input_dir else None
+         self.image_size = image_size
+         self.target_dir = Path(target_dir)
+         self.input_dir = Path(input_dir)
+@@ -93,6 +102,28 @@ class TeethDreamerTrainData(Dataset):
+         img = self.process_im(img)
+         return img
+    
++    def has_photos(self, uid):
++        return self.photo_input_dir is not None and all(
++            (self.photo_input_dir / uid / f'{i:03d}.png').exists() for i in range(4))
++
++    def load_photo(self, path):
++        """Foto segmentada (fundo preto), quadrada como na inferencia, com aumento leve: rotacao +-4 graus,
++        escala 0.93-1.07, deslocamento +-4%, brilho/contraste +-10%."""
++        from PIL import ImageEnhance
++        img = Image.open(path).convert('RGB')
++        w = max(img.size)
++        sq = Image.new('RGB', (w, w), (0, 0, 0)); sq.paste(img, ((w - img.width) // 2, (w - img.height) // 2))
++        s = random.uniform(0.93, 1.07); ang = random.uniform(-4, 4)
++        dx, dy = [random.uniform(-0.04, 0.04) * w for _ in range(2)]
++        sq = sq.rotate(ang, resample=Image.BICUBIC, translate=(dx, dy), fillcolor=(0, 0, 0))
++        sq = sq.resize((int(w * s), int(w * s)), resample=Image.BICUBIC)
++        out = Image.new('RGB', (w, w), (0, 0, 0)); o = (w - sq.width) // 2
++        if o >= 0: out.paste(sq, (o, o))
++        else: out = sq.crop((-o, -o, -o + w, -o + w))
++        out = ImageEnhance.Brightness(out).enhance(random.uniform(0.9, 1.1))
++        out = ImageEnhance.Contrast(out).enhance(random.uniform(0.9, 1.1))
++        return self.process_im(out)
++
+     def get_data_for_index(self, index):
+         if self.single_cond:
+             target_dir = os.path.join(self.target_dir, self.uids[index])
+@@ -111,7 +142,12 @@ class TeethDreamerTrainData(Dataset):
+         # views = (views + start_view_index) % self.num_images
+         target_images = []
+         target_K, target_az, target_el, target_dis, target_pose = read_pickle(os.path.join(target_dir, f'meta.pkl'))
+-        
++        # o K do meta.pkl vale para a resolucao do render (512 no Data_v5/v6r), mas o volume 3D projeta em image_size (256):
++        # reescala fx, fy, cx, cy (no teste o meta_info/*.pkl ja traz K para 256: 280/128)
++        target_K = target_K.copy()
++        if self.fix_k:
++            target_K[:2] *= self.image_size / Image.open(os.path.join(target_dir, '%03d.png' % views[0])).size[0]
++
+         if self.normal_predict:
+             views = np.arange(8, self.num_images)
+             for si, target_index in enumerate(views):
+@@ -130,6 +166,14 @@ class TeethDreamerTrainData(Dataset):
+         
+         target_images = torch.stack(target_images, 0)
+         # input_img = self.load_index(input_dir, start_view_index)
++        uid = self.uids[index]
++        if (not self.single_cond) and self.photo_prob > 0 and random.random() < self.photo_prob and self.has_photos(uid):
++            input_img = torch.cat([self.load_photo(self.photo_input_dir / uid / f'{i:03d}.png') for i in range(4)], -1)
++            k = 3 if 'upper' in uid else 4
++            input_az = np.array([self.cond_meta[1][k]]).astype(np.float32)
++            input_el = np.array([self.cond_meta[2][k]]).astype(np.float32)
++            input_dis = np.array([self.cond_meta[3][k]]).astype(np.float32)
++            return {"target_image": target_images, "input_image": input_img, "input_az":input_az, "input_el":input_el, "input_dis":input_dis, "target_K":target_K, "target_az":target_az, "target_el":target_el, "target_dis":target_dis, "target_pose":target_pose}
+         if self.single_cond:
+             idx = np.random.choice(self.num_images,1)
+             input_img = self.load_index(input_dir, idx, bg_color)
+@@ -276,8 +320,11 @@ class TeethDreamerTestData(Dataset):
+ 
+ 
+ class TeethDreamerDataset(pl.LightningDataModule):
+-    def __init__(self, target_dir, input_dir, validation_dir, test_dir, batch_size, uid_set_pkl, test_set_npy, num_workers=4, normal_predict=False, single_cond=True, image_size=256, val_crop_size=200, seed=0, bg_color='white', **kwargs):
++    def __init__(self, target_dir, input_dir, validation_dir, test_dir, batch_size, uid_set_pkl, test_set_npy, num_workers=4, normal_predict=False, single_cond=True, image_size=256, val_crop_size=200, seed=0, bg_color='white', photo_input_dir=None, photo_prob=0.0, fix_k=True, **kwargs):
+         super().__init__()
++        self.photo_input_dir = photo_input_dir
++        self.photo_prob = photo_prob
++        self.fix_k = fix_k
+         self.target_dir = target_dir
+         self.input_dir = input_dir
+         self.validation_dir = validation_dir
+@@ -296,7 +343,7 @@ class TeethDreamerDataset(pl.LightningDataModule):
+ 
+     def setup(self, stage):
+         if stage in ['fit']:
+-            self.train_dataset = TeethDreamerTrainData(self.target_dir, self.input_dir, uid_set_pkl=self.uid_set_pkl, normal_predict=self.normal_predict, image_size=self.image_size, bg_color=self.bg_color)
++            self.train_dataset = TeethDreamerTrainData(self.target_dir, self.input_dir, uid_set_pkl=self.uid_set_pkl, normal_predict=self.normal_predict, image_size=self.image_size, bg_color=self.bg_color, photo_input_dir=self.photo_input_dir, photo_prob=self.photo_prob, fix_k=self.fix_k)
+             self.val_dataset = TeethDreamerEvalData(image_dir=self.validation_dir, uid_set_pkl=self.uid_set_pkl, image_size=self.image_size, crop_size=self.val_crop_size, normal_predict=self.normal_predict)
+         else:
+             self.test_dataset = TeethDreamerTestData(image_dir=self.test_dir, uid_set_npy=self.test_set_npy, image_size=self.image_size, crop_size=self.val_crop_size, normal_predict=self.normal_predict, single_cond=self.single_cond)
