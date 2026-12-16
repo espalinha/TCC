@@ -650,3 +650,51 @@ def resumo_arcada(ds: List[Dict]) -> Dict[str, float]:
                 md3_dt_mm=float(np.median([d["v3_dt"] for d in ok])) if ok else np.nan,
                 md3_ang_graus=float(np.median([abs(d["v3_ang"]) for d in ok])) if ok else np.nan,
                 md3_no_lugar=sum(d["v3_dt"] <= .5 for d in ok) / len(ds))
+
+
+# --- laudo por dente (usado pelo avaliador do pós-processamento) ---
+ID_MIN = .8      # identidade: forma.iou * ncc
+POS_MAX = .5     # mm: tolerância de posição (Grünheid, Loh e Larson 2017: >= 0,5 mm é relevante)
+GIRO_MAX = 5.    # graus: giro tolerado no laudo (suposição, sem fonte clínica)
+
+
+def laudo_dente_v2(d: Dict) -> Dict:
+    """Três perguntas por dente ('sim', 'nao' ou 'incerto'): é o dente do paciente, está no lugar, qual o ângulo."""
+    v2 = d.get("v2", {})
+    if d["presente"] < .5:
+        return dict(fdi=d["fdi"], dente_certo="nao", motivo="ausente", no_lugar="incerto", angulo="incerto")
+    ident = d["forma"]["iou"] * d["ncc"]
+    certo = "sim" if ident >= ID_MIN else "nao"
+    if v2.get("ambigua"):
+        lugar = "incerto"
+    else:
+        lugar = "sim" if d["dt"] <= POS_MAX else "nao"
+    ang = "incerto" if v2.get("ang_ambigua", True) else dict(graus=d["ang"], mais_menos=v2.get("ang_meia_largura"))
+    return dict(fdi=d["fdi"], dente_certo=certo, identidade=float(ident), no_lugar=lugar,
+                deslocamento_mm=(d["dx"], d["dy"]), angulo=ang)
+
+
+def laudo_dente(d: Dict) -> Dict:
+    """Como laudo_dente_v2, com posição e giro do registro 3D quando ele convergiu."""
+    L = laudo_dente_v2(d)
+    v3 = d.get("v3", {})
+    if L["dente_certo"] == "nao" and L.get("motivo") == "ausente" or not v3.get("ok"):
+        L["fonte_pose"] = "v2"
+        return L
+    L.update(fonte_pose="v3", deslocamento_mm=(v3["dx"], v3["dy"]), no_lugar="sim" if v3["dt"] <= POS_MAX else "nao")
+    if v3["ang_ambigua"]:
+        L["angulo"], L["giro_ok"] = "incerto", "incerto"
+    else:
+        L["angulo"] = dict(graus=v3["ang"], mais_menos=2 * v3["sd_ang"])
+        L["giro_ok"] = "sim" if abs(v3["ang"]) <= GIRO_MAX else "nao"
+    return L
+
+
+def laudo_arcada(dentes_: List[Dict]) -> Dict:
+    """Nota da arcada pela média do lugar e a contagem do laudo: dentes errados, fora do lugar, girados e incertos."""
+    L = [laudo_dente(d) for d in dentes_]
+    v = np.array([d["lugar"]["iou"] for d in dentes_])
+    ruim = [x["fdi"] for x in L if x["dente_certo"] == "nao" or x["no_lugar"] == "nao" or x.get("giro_ok") == "nao"]
+    incerto = [x["fdi"] for x in L if x["fdi"] not in ruim and (x["no_lugar"] == "incerto" or x.get("giro_ok") == "incerto")]
+    return dict(nota=float(v.mean()), minimo=float(v.min()), pior=int(dentes_[int(v.argmin())]["fdi"]),
+                n_dentes=len(L), ruins=ruim, n_ruins=len(ruim), incertos=incerto, laudo=L)
