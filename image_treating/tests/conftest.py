@@ -50,6 +50,6 @@ def layout(config):
 def skip_args():
     def make(**flags):
         base = dict(skip_teethdreamer=False, skip_remove_bg=False, skip_recon=False,
-                    postprocess=False, sculpt=False, gt=None, phases=(1, 2, 3))
+                    phases=(1, 2, 3))
         return argparse.Namespace(**dict(base, **flags))
     return make
